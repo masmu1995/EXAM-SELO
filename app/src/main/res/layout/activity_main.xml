@@ -1,151 +1,82 @@
-package com.examselo.app
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F5F7FA">
 
-import android.annotation.SuppressLint
-import android.os.Bundle
-import android.text.InputType
-import android.view.View
-import android.view.WindowManager
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.RelativeLayout
-import android.widget.Toast
-import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
+    <!-- Halaman Awal: Input URL Ujian -->
+    <LinearLayout
+        android:id="@+id/layoutInputUrl"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp">
 
-class MainActivity : AppCompatActivity() {
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="EXAM SELO"
+            android:textColor="#1A237E"
+            android:textSize="28sp"
+            android:textStyle="bold" />
 
-    private lateinit var layoutInputUrl: LinearLayout
-    private lateinit var layoutExam: RelativeLayout
-    private lateinit var etUrl: EditText
-    private lateinit var btnMulai: Button
-    private lateinit var btnExitPin: Button
-    private lateinit var webView: WebView
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="24dp"
+            android:text="Masukkan link ujian untuk memulai"
+            android:textColor="#546E7A"
+            android:textSize="14sp" />
 
-    private val exitPin = "Sunniyyah"
-    private var isExamMode = false
+        <EditText
+            android:id="@+id/etUrl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:drawable/edit_text"
+            android:hint="contoh: https://ujian.sekolah.sch.id"
+            android:inputType="textUri"
+            android:padding="12dp"
+            android:singleLine="true" />
 
-    @SuppressLint("SetJavaScriptEnabled")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        <Button
+            android:id="@+id/btnMulai"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="16dp"
+            android:backgroundTint="#1A237E"
+            android:text="MULAI UJIAN"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold" />
+    </LinearLayout>
 
-        // Cegah screenshot & rekam layar
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        )
+    <!-- Halaman Ujian: WebView -->
+    <RelativeLayout
+        android:id="@+id/layoutExam"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
 
-        setContentView(R.layout.activity_main)
-        enableImmersiveMode()
+        <WebView
+            android:id="@+id/webView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
-        layoutInputUrl = findViewById(R.id.layoutInputUrl)
-        layoutExam = findViewById(R.id.layoutExam)
-        etUrl = findViewById(R.id.etUrl)
-        btnMulai = findViewById(R.id.btnMulai)
-        btnExitPin = findViewById(R.id.btnExitPin)
-        webView = findViewById(R.id.webView)
+        <!-- Tombol kecil mengambang untuk keluar dengan PIN -->
+        <Button
+            android:id="@+id/btnExitPin"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_alignParentTop="true"
+            android:layout_alignParentEnd="true"
+            android:layout_margin="10dp"
+            android:alpha="0.8"
+            android:backgroundTint="#D32F2F"
+            android:paddingHorizontal="12dp"
+            android:text="KELUAR"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp" />
+    </RelativeLayout>
 
-        setupWebView()
-
-        btnMulai.setOnClickListener {
-            var inputUrl = etUrl.text.toString().trim()
-            if (inputUrl.isEmpty()) {
-                Toast.makeText(this, "URL ujian tidak boleh kosong!", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            if (!inputUrl.startsWith("http://") && !inputUrl.startsWith("https://")) {
-                inputUrl = "https://$inputUrl"
-            }
-
-            isExamMode = true
-            layoutInputUrl.visibility = View.GONE
-            layoutExam.visibility = View.VISIBLE
-            webView.loadUrl(inputUrl)
-            enableImmersiveMode()
-        }
-
-        btnExitPin.setOnClickListener {
-            showExitPinDialog()
-        }
-
-        // Blokir tombol Back bawaan HP saat ujian berlangsung
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isExamMode) {
-                    showExitPinDialog()
-                } else {
-                    finishAffinity()
-                }
-            }
-        })
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebView() {
-        webView.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            setSupportZoom(true)
-            builtInZoomControls = true
-            displayZoomControls = false
-        }
-
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView?,
-                request: WebResourceRequest?
-            ): Boolean {
-                // Pastikan link tetap terbuka di dalam aplikasi
-                return false
-            }
-        }
-    }
-
-    private fun showExitPinDialog() {
-        val input = EditText(this).apply {
-            hint = "Masukkan PIN Keluar"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("Keluar dari EXAM SELO")
-            .setMessage("Masukkan kode keluar untuk mengakhiri ujian.")
-            .setView(input)
-            .setCancelable(false)
-            .setPositiveButton("VERIFIKASI") { dialog, _ ->
-                val enteredPin = input.text.toString().trim()
-                if (enteredPin == exitPin) {
-                    dialog.dismiss()
-                    finishAffinity()
-                } else {
-                    Toast.makeText(this, "PIN salah!", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNegativeButton("BATAL") { dialog, _ ->
-                dialog.dismiss()
-                enableImmersiveMode()
-            }
-            .show()
-    }
-
-    private fun enableImmersiveMode() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).let { controller ->
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-            controller.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) enableImmersiveMode()
-    }
-}
+</FrameLayout>
