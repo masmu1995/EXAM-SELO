@@ -1,6 +1,7 @@
 package com.examselo.app
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
@@ -19,6 +20,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 
 class MainActivity : AppCompatActivity() {
 
@@ -26,21 +29,34 @@ class MainActivity : AppCompatActivity() {
     private lateinit var layoutExam: RelativeLayout
     private lateinit var etUrl: EditText
     private lateinit var btnMulai: Button
+    private lateinit var btnScanQr: Button
+    private lateinit var btnRefresh: Button
     private lateinit var btnExitPin: Button
     private lateinit var webView: WebView
 
     private val exitPin = "Sunniyyah"
     private var isExamMode = false
+    private val allowedHosts = mutableSetOf<String>()
+
+    private val qrLauncher = registerForActivityResult(ScanContract()) { result ->
+        val contents = result.contents?.trim()
+        if (!contents.isNullOrEmpty()) {
+            etUrl.setText(contents)
+            startExamWithUrl(contents)
+        } else {
+            Toast.makeText(this, "Scan QR dibatalkan", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Cegah screenshot & rekam layar
         window.setFlags(
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE
         )
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         setContentView(R.layout.activity_main)
         enableImmersiveMode()
@@ -49,33 +65,37 @@ class MainActivity : AppCompatActivity() {
         layoutExam = findViewById(R.id.layoutExam)
         etUrl = findViewById(R.id.etUrl)
         btnMulai = findViewById(R.id.btnMulai)
+        btnScanQr = findViewById(R.id.btnScanQr)
+        btnRefresh = findViewById(R.id.btnRefresh)
         btnExitPin = findViewById(R.id.btnExitPin)
         webView = findViewById(R.id.webView)
 
         setupWebView()
 
         btnMulai.setOnClickListener {
-            var inputUrl = etUrl.text.toString().trim()
-            if (inputUrl.isEmpty()) {
-                Toast.makeText(this, "URL ujian tidak boleh kosong!", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            if (!inputUrl.startsWith("http://") && !inputUrl.startsWith("https://")) {
-                inputUrl = "https://$inputUrl"
-            }
+            startExamWithUrl(etUrl.text.toString().trim())
+        }
 
-            isExamMode = true
-            layoutInputUrl.visibility = View.GONE
-            layoutExam.visibility = View.VISIBLE
-            webView.loadUrl(inputUrl)
-            enableImmersiveMode()
+        btnScanQr.setOnClickListener {
+            val options = ScanOptions().apply {
+                setPrompt("Arahkan kamera ke QR Ujian EXAM SELO")
+                setBeepEnabled(true)
+                setOrientationLocked(true)
+            }
+            qrLauncher.launch(options)
+        }
+
+        btnRefresh.setOnClickListener {
+            if (isExamMode) {
+                webView.reload()
+                Toast.makeText(this, "Memuat ulang halaman ujian...", Toast.LENGTH_SHORT).show()
+            }
         }
 
         btnExitPin.setOnClickListener {
             showExitPinDialog()
         }
 
-        // Blokir tombol Back bawaan HP saat ujian berlangsung
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (isExamMode) {
@@ -85,6 +105,40 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    private fun startExamWithUrl(rawUrl: String) {
+        if (rawUrl.isEmpty()) {
+            Toast.makeText(this, "URL ujian tidak boleh kosong!", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val normalizedUrl = if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) {
+            "https://$rawUrl"
+        } else {
+            rawUrl
+        }
+
+        val host = Uri.parse(normalizedUrl).host?.lowercase()
+        if (host.isNullOrBlank()) {
+            Toast.makeText(this, "Format URL tidak valid!", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        allowedHosts.clear()
+        allowedHosts.add(host)
+
+        isExamMode = true
+        layoutInputUrl.visibility = View.GONE
+        layoutExam.visibility = View.VISIBLE
+        webView.loadUrl(normalizedUrl)
+        enableImmersiveMode()
+
+        try {
+            startLockTask()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Aktifkan Sematkan Aplikasi di pengaturan HP jika perlu", Toast.LENGTH_SHORT).show()
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -102,8 +156,19 @@ class MainActivity : AppCompatActivity() {
                 view: WebView?,
                 request: WebResourceRequest?
             ): Boolean {
-                // Pastikan link tetap terbuka di dalam aplikasi
-                return false
+                val targetUri = request?.url ?: return true
+                val targetHost = targetUri.host?.lowercase() ?: return true
+                val scheme = targetUri.scheme?.lowercase()
+
+                val isAllowed = (scheme == "http" || scheme == "https") &&
+                    allowedHosts.any { allowed -> targetHost == allowed || targetHost.endsWith(".$allowed") }
+
+                return if (isAllowed) {
+                    false
+                } else {
+                    Toast.makeText(this@MainActivity, "Domain di luar whitelist diblokir", Toast.LENGTH_SHORT).show()
+                    true
+                }
             }
         }
     }
@@ -123,6 +188,10 @@ class MainActivity : AppCompatActivity() {
                 val enteredPin = input.text.toString().trim()
                 if (enteredPin == exitPin) {
                     dialog.dismiss()
+                    try {
+                        stopLockTask()
+                    } catch (_: Exception) {
+                    }
                     finishAffinity()
                 } else {
                     Toast.makeText(this, "PIN salah!", Toast.LENGTH_SHORT).show()
@@ -147,5 +216,13 @@ class MainActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) enableImmersiveMode()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (isExamMode) {
+            enableImmersiveMode()
+            Toast.makeText(this, "Jangan keluar dari aplikasi ujian!", Toast.LENGTH_SHORT).show()
+        }
     }
 }
