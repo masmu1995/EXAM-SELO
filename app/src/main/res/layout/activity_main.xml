@@ -4,7 +4,6 @@
     android:layout_height="match_parent"
     android:background="#F5F7FA">
 
-    <!-- Halaman Awal: Input URL & Scan QR -->
     <LinearLayout
         android:id="@+id/layoutInputUrl"
         android:layout_width="match_parent"
@@ -25,8 +24,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:layout_marginBottom="24dp"
-            android:text="Masukkan link ujian atau scan QR"
+            android:layout_marginBottom="20dp"
+            android:text="MIS Sunniyyah 1 Selo • CBT Ujian"
             android:textColor="#546E7A"
             android:textSize="14sp" />
 
@@ -35,16 +34,27 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@android:drawable/edit_text"
-            android:hint="contoh: https://ujian.sekolah.sch.id"
+            android:hint="Ketik atau tempel link ujian sendiri..."
             android:inputType="textUri"
             android:padding="12dp"
-            android:singleLine="true" />
+            android:singleLine="true"
+            android:text="https://cbt.sunniyyah1selo.sch.id" />
+
+        <Button
+            android:id="@+id/btnPakaiDefault"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#E8EAF6"
+            android:text="PAKAI LINK CBT (cbt.sunniyyah1selo.sch.id)"
+            android:textColor="#1A237E"
+            android:textSize="12sp" />
 
         <Button
             android:id="@+id/btnMulai"
             android:layout_width="match_parent"
             android:layout_height="52dp"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:backgroundTint="#1A237E"
             android:text="MULAI UJIAN"
             android:textColor="#FFFFFF"
@@ -61,7 +71,6 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Halaman Ujian: WebView -->
     <RelativeLayout
         android:id="@+id/layoutExam"
         android:layout_width="match_parent"
