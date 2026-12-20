@@ -28,15 +28,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var layoutInputUrl: LinearLayout
     private lateinit var layoutExam: RelativeLayout
     private lateinit var etUrl: EditText
+    private lateinit var btnPakaiDefault: Button
     private lateinit var btnMulai: Button
     private lateinit var btnScanQr: Button
     private lateinit var btnRefresh: Button
     private lateinit var btnExitPin: Button
     private lateinit var webView: WebView
 
+    private val defaultExamUrl = "https://cbt.sunniyyah1selo.sch.id"
     private val exitPin = "Sunniyyah"
     private var isExamMode = false
-    private val allowedHosts = mutableSetOf<String>()
+    private val allowedHosts = mutableSetOf("cbt.sunniyyah1selo.sch.id")
 
     private val qrLauncher = registerForActivityResult(ScanContract()) { result ->
         val contents = result.contents?.trim()
@@ -64,13 +66,23 @@ class MainActivity : AppCompatActivity() {
         layoutInputUrl = findViewById(R.id.layoutInputUrl)
         layoutExam = findViewById(R.id.layoutExam)
         etUrl = findViewById(R.id.etUrl)
+        btnPakaiDefault = findViewById(R.id.btnPakaiDefault)
         btnMulai = findViewById(R.id.btnMulai)
         btnScanQr = findViewById(R.id.btnScanQr)
         btnRefresh = findViewById(R.id.btnRefresh)
         btnExitPin = findViewById(R.id.btnExitPin)
         webView = findViewById(R.id.webView)
 
+        if (etUrl.text.isNullOrBlank()) {
+            etUrl.setText(defaultExamUrl)
+        }
+
         setupWebView()
+
+        btnPakaiDefault.setOnClickListener {
+            etUrl.setText(defaultExamUrl)
+            Toast.makeText(this, "Link CBT dipilih", Toast.LENGTH_SHORT).show()
+        }
 
         btnMulai.setOnClickListener {
             startExamWithUrl(etUrl.text.toString().trim())
@@ -126,6 +138,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         allowedHosts.clear()
+        allowedHosts.add("cbt.sunniyyah1selo.sch.id")
         allowedHosts.add(host)
 
         isExamMode = true
